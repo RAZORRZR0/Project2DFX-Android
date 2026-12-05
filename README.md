@@ -1,0 +1,45 @@
+# Project2DFX for GTA San Andreas Android 2.11
+
+The San Andreas part of [Project2DFX](https://github.com/ThirteenAG/III.VC.SA.IV.Project2DFX) by ThirteenAG, for the classic Android release (`com.rockstargames.gtasa` 2.11, arm64), as a [modloader-android](https://github.com/RAZORRZR0/modloader-android) plugin.
+
+## What it does
+
+- **Distant lights.** Every lamp, neon and traffic light listed in `SALodLights.dat` gets a corona that stays visible up to the far clip. Near a lamp, the game draws its own corona; the distant one takes over where the game's fades out. The lights follow the game's clock, the traffic light phases and the blink modes in the dat file.
+- **View distance.** Metres added to the weather's far clip and fog start outdoors.
+- **Draw distance.** The timecycle's LOD distance multiplier, outdoors.
+- **Detail distance.** Raises the IDE draw distance of non-LOD objects (interiors excepted), up to 300 m.
+
+## Settings
+
+`SALodLights.ini` is written next to the plugin on the first run.
+
+| Key | Default | Effect |
+|---|---|---|
+| `DistantLights` | 1 | Distant coronas (0 = off) |
+| `DistantLightSize` | 1.0 | Size of the distant coronas, 0.25 to 4 |
+| `ViewDistance` | 500 | Metres added to the far clip and fog outdoors, 0 to 3000 (PC default 1000) |
+| `DrawDistance` | 1.5 | LOD distance multiplier outdoors, 1 to 5 (PC default 2.5) |
+| `DetailDistance` | 1.5 | Multiplier of object draw distances of 300 m or less, 1 to 4 (PC default 2). Read at game start |
+
+The distance defaults are lower than on PC, to suit phones. A longer distance needs more streaming memory; the [Android Limit Adjuster](https://github.com/RAZORRZR0/III.VC.SA.LimitAdjuster-Android) raises it.
+
+**Not ported:** 3D distant cars and boats, light pools on the ground (a Direct3D 9 shader), searchlights, the shadow distance and the sun size changes. Detail distance stops at 300 m: past it the game handles an object as a LOD building and crashes, and lifting that limit needs the renderer patches of PC Project2DFX.
+
+## Install
+
+Put `libSALodLights.so` and `SALodLights.dat` in `modloader/Project2DFX/`.
+
+## Build
+
+```sh
+ML=/path/to/modloader-android ./build.sh
+```
+
+The build needs the Android NDK and a built modloader-android tree (it links `libmodloader.so` for ShadowHook and xDL). Game addresses come from exported symbols, and the plugin checks the libGame.so build id `84a3af6e60203efe45dc9f06b77ce5ca9e9dacc9`. It does nothing on any other build.
+
+## Credits
+
+- **ThirteenAG** and the Project2DFX contributors: Project2DFX, its design and `SALodLights.dat`.
+- **RAZORRZR0**: the Android port.
+
+GPLv3, like Project2DFX (see `LICENSE`).
