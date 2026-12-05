@@ -23,9 +23,9 @@ The San Andreas part of [Project2DFX](https://github.com/ThirteenAG/III.VC.SA.IV
 
 The distance defaults are lower than on PC, to suit phones. A longer distance needs more streaming memory; the [Android Limit Adjuster](https://github.com/RAZORRZR0/III.VC.SA.LimitAdjuster-Android) raises it.
 
-Also ported: the game's lamp coronas reach 300 m and traffic light coronas 550 m (so the distant ones hand over), point lights for the dat's NoDistance 2 lights, light pools under the lamps (drawn as the game's static shadows, not PC's Direct3D 9 shader), searchlight cones, `ShadowDistance` (the range of every static shadow), the sun's size growing with the far clip, detail distance past 300 m, and distant 3D cars and boats with their lamps (`DistantTraffic`, `DistantCars`; the simulation and meshes are PC Project2DFX's).
+Also ported: the game's lamp coronas reach 300 m and traffic light coronas 550 m (so the distant ones hand over), point lights for the dat's NoDistance 2 lights, light pools under the lamps (drawn as the game's static shadows, not PC's Direct3D 9 shader), searchlight cones, `ShadowDistance` (the range of every static shadow), the sun's size growing with the far clip, detail distance past 300 m with the IPLs in that range streamed in, and distant 3D cars and boats with their lamps (`DistantTraffic`, `DistantCars`; the simulation and meshes are PC Project2DFX's).
 
-**Not ported yet:** grass and procedural object range, IPL streaming past its native range, and the Misc effects (random explosion effects, bullet trails).
+**Not ported:** the longer grass and procedural object range. PC Project2DFX only lengthens it when a limit adjuster has raised the ProcObjects, PlantTriangles and PlantCollisionEntries pools, and no Android limit adjuster raises them yet.
 
 ## Install
 

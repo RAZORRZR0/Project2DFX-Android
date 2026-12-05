@@ -451,6 +451,45 @@ namespace
     void* (*LoadTimeObject_orig)(const char*);
     void* LoadTimeObject(const char* line) { void* r = LoadTimeObject_orig(line); ScaleDetail(line); return r; }
 
+    // IPL streaming: CIplStore::LoadIpls marks the IPLs whose bounds (padded 200 m, 350 m if large) hold the streaming
+    // position, then loads the marked ones and unloads the rest. With objects drawn past 300 m, the IPLs within that
+    // range are marked too, so there is something to draw there (PC ObjectDistance.hpp, ExtendIplRequests).
+    // The IplDef layout (0x34 bytes) and the CPool header are as on PC; LoadIpls walks the same fields.
+    struct IplPool { uint8_t* objects; int8_t* flags; int size; };
+    IplPool** iplPool;
+    bool firstIplRequest;
+    void ExtendIplRequests(const V3& pos)
+    {
+        const IplPool* pool = *iplPool;
+        const float cap = 300.0f * detailDistance, fade = 20.0f;   // fade: the game's object fade width
+        if (!pool || !pool->objects || !pool->flags || cap <= 300.0f || *currArea != 0 || *exitEnterState != 0) return;
+        const V3 cam = Pos(camera);
+        int added = 0;
+        for (int slot = 1; slot < pool->size; slot++)
+        {
+            if (pool->flags[slot] < 0) continue;   // free slot
+            uint8_t* def = pool->objects + slot * 0x34;
+            const float minX = *(float*)def, maxY = *(float*)(def + 4), maxX = *(float*)(def + 8), minY = *(float*)(def + 12);
+            const bool interior = def[0x2c], loaded = def[0x2d], noDynamic = def[0x2f], ignored = def[0x30], large = def[0x31];
+            if (interior || noDynamic || ignored || !(minX <= maxX && minY <= maxY)) continue;   // also rejects NaN
+            // Request before the fade ends, release a little farther out than that
+            const float extra = std::max(0.0f, cap + fade + 100.0f + (loaded ? 50.0f : 0.0f) - (large ? 350.0f : 200.0f));
+            auto inside = [&](const V3& p) { return p.x >= minX - extra && p.x <= maxX + extra && p.y >= minY - extra && p.y <= maxY + extra; };
+            if ((inside(cam) || inside(pos)) && !def[0x2e]) { def[0x2e] = 1; added++; }   // requested
+        }
+        static int lastAdded = -1;
+        if (added != lastAdded) LOG("IPL streaming: %d more IPLs in range", lastAdded = added);
+    }
+    // The first SetIplsRequired in LoadIpls gets the streaming position (pushed ahead of a moving vehicle)
+    void (*SetIplsRequired_orig)(const V3*, int);
+    void SetIplsRequired(const V3* pos, int area)
+    {
+        SetIplsRequired_orig(pos, area);
+        if (firstIplRequest) { firstIplRequest = false; ExtendIplRequests(*pos); }
+    }
+    void (*LoadIpls_orig)(V3, bool);
+    void LoadIpls(V3 pos, bool force) { firstIplRequest = true; LoadIpls_orig(pos, force); firstIplRequest = false; }
+
     // View and draw distance: added to the timecycle's values after the game works them out, taken off again before
     struct { float far, fog, lod; bool set; } applied;
     float currentView;
@@ -1007,6 +1046,11 @@ static void Project2DFXInit()
         Hook("_ZN11CFileLoader14LoadTimeObjectEPKc", LoadTimeObject, &LoadTimeObject_orig);
         Hook("_ZN7CEntity16SetupBigBuildingEv", SetupBigBuilding, &SetupBigBuilding_orig);
         LiftNormalObjectCap();
+        if ((iplPool = sym<IplPool**>("_ZN9CIplStore8ms_pPoolE")))
+        {
+            Hook("_ZN9CIplStore15SetIplsRequiredERK7CVectori", SetIplsRequired, &SetIplsRequired_orig);
+            Hook("_ZN9CIplStore8LoadIplsE7CVectorb", LoadIpls, &LoadIpls_orig);
+        }
     }
     if (viewDistance > 0.0f || drawDistance != 1.0f)
         Hook("_ZN10CTimeCycle6UpdateEv", TimeCycleUpdate, &TimeCycleUpdate_orig);
