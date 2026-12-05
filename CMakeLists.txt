@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 project(SALodLights CXX)
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 
 # Hooks go through Mod Loader's ShadowHook (exported by libmodloader.so, already loaded when it loads this plugin)
 set(ML ${CMAKE_CURRENT_LIST_DIR}/../modloader-android CACHE PATH "modloader-android checkout, built")
