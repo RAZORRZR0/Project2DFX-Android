@@ -69,7 +69,9 @@ namespace
     int (*FindTrafficLightType)(void*);
     uint8_t (*LightForCars1)(); uint8_t (*LightForCars2)();
     bool (*CalcScreenCoors)(const V3&, V3*, float*, float*, bool, bool);
+    // The buffered sprite: coronas go out in batches (FlushSpriteBuffer), not one draw call each, as on PC
     void (*RenderSprite)(float, float, float, float, float, uint8_t, uint8_t, uint8_t, int16_t, float, float, uint8_t);
+    void (*FlushSpriteBuffer)();
     void (*RwRenderStateSet)(int, void*);
     void (*RwRenderStateGet)(int, void*);
     void (*AddPointLight)(uint8_t, V3, V3, float, float, float, float, uint8_t, bool, void*);
@@ -734,6 +736,7 @@ namespace
                              (uint8_t)std::clamp(s.b / fogMult, 0.0f, 255.0f), (int16_t)intensity, 20.0f / screen.z, 0.0f, 0xff);
             }
         }
+        FlushSpriteBuffer();
         for (int i = 0; i < 5; i++) RwRenderStateSet(states[i], (void*)saved[i]);
     }
 
@@ -860,6 +863,7 @@ namespace
             RenderSprite(screen.x, screen.y, screen.z, c.size * w, c.size * h * fogMult, (uint8_t)(c.r / fogMult),
                          (uint8_t)(c.g / fogMult), (uint8_t)(c.b / fogMult), c.a, 20.0f / screen.z, 0.0f, 0xff);
         }
+        FlushSpriteBuffer();
         for (int i = 0; i < 5; i++) RwRenderStateSet(states[i], (void*)saved[i]);
     }
 
@@ -988,7 +992,8 @@ static void Project2DFXInit()
     LightForCars1 = sym<decltype(LightForCars1)>("_ZN14CTrafficLights20LightForCars1_VisualEv");
     LightForCars2 = sym<decltype(LightForCars2)>("_ZN14CTrafficLights20LightForCars2_VisualEv");
     CalcScreenCoors = sym<decltype(CalcScreenCoors)>("_ZN7CSprite15CalcScreenCoorsERK5RwV3dPS0_PfS4_bb");
-    RenderSprite = sym<decltype(RenderSprite)>("_ZN7CSprite32RenderOneXLUSprite_Rotate_AspectEfffffhhhsffh");
+    RenderSprite = sym<decltype(RenderSprite)>("_ZN7CSprite40RenderBufferedOneXLUSprite_Rotate_AspectEfffffhhhsffh");
+    FlushSpriteBuffer = sym<decltype(FlushSpriteBuffer)>("_ZN7CSprite17FlushSpriteBufferEv");
     RwRenderStateSet = sym<decltype(RwRenderStateSet)>("_Z16RwRenderStateSet13RwRenderStatePv");
     RwRenderStateGet = sym<decltype(RwRenderStateGet)>("_Z16RwRenderStateGet13RwRenderStatePv");
     AddPointLight = sym<decltype(AddPointLight)>("_ZN12CPointLights8AddLightEh7CVectorS0_ffffhbP7CEntity");
@@ -1008,7 +1013,7 @@ static void Project2DFXInit()
 
     void* needed[] = { modelInfoPtrs, colours, clockHours, clockMinutes, timeMs, timeStep, fov, foggyness, underWaterness,
                        currArea, exitEnterState, camera, scene, coronaTexture, (void*)GetModelInfo, (void*)FindTrafficLightType,
-                       (void*)LightForCars1, (void*)LightForCars2, (void*)CalcScreenCoors, (void*)RenderSprite, (void*)RwRenderStateSet, (void*)RwRenderStateGet,
+                       (void*)LightForCars1, (void*)LightForCars2, (void*)CalcScreenCoors, (void*)RenderSprite, (void*)FlushSpriteBuffer, (void*)RwRenderStateSet, (void*)RwRenderStateGet,
                        (void*)AddPointLight, (void*)StoreStaticShadow, (void*)Get2dEffect, (void*)Im3DTransform,
                        (void*)Im3DRenderIndexed, (void*)Im3DEnd, shadowExplosionTex, Paths::paths,
                        (void*)MakeRequestForNodesToBeLoaded, carDensity, rain, vehiclePool, (void*)FindGroundZ,
