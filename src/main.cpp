@@ -93,9 +93,10 @@ namespace
 
     const char* kDefaultIni =
         "; Project2DFX for GTA San Andreas Android 2.11\n"
-        "; Distant lights read SALodLights.dat next to this file.\n"
+        "; Distant lights read SALodLights.dat next to this file. Settings apply at once, except where it says\n"
+        "; \"Read when the game starts\".\n"
         "[LIGHTS]\n"
-        "; Distant coronas of lamps, neons and traffic lights (0 = off)\n"
+        "; Distant coronas of lamps, neons and traffic lights (0 = off; turning them on is read when the game starts)\n"
         "DistantLights = 1\n"
         "; Size of the distant coronas (0.25 to 4)\n"
         "DistantLightSize = 1.0\n"
@@ -104,9 +105,9 @@ namespace
         "; Light cones under the lamps marked for them in the dat (0 = off)\n"
         "Searchlights = 1\n"
         "; Distant traffic on the roads and the water past the game's own: 0 = off, 1 = a light per car,\n"
-        "; 2 = 3D cars and boats with their lamps\n"
+        "; 2 = 3D cars and boats with their lamps. Read when the game starts.\n"
         "DistantTraffic = 2\n"
-        "; How many distant cars and boats are simulated (0 to 2000; the PC default is 1000)\n"
+        "; How many distant cars and boats are simulated (0 to 2000; the PC default is 1000). Read when the game starts.\n"
         "DistantCars = 300\n"
         "[DISTANCE]\n"
         "; Metres added to the weather's far clip and fog outdoors (0 to 3000; the PC default is 1000)\n"
@@ -124,9 +125,8 @@ namespace
     std::string pluginDir;
     std::string PluginFile(const char* name) { return pluginDir.empty() ? std::string() : pluginDir + "/" + name; }
 
-    void LoadConfig()
+    void LoadConfig(const std::string& path)
     {
-        std::string path = PluginFile("SALodLights.ini");
         if (path.empty()) { LOG("ML_PLUGIN_DIR not set; using the defaults"); return; }
         FILE* f = fopen(path.c_str(), "r");
         if (!f)
@@ -152,6 +152,9 @@ namespace
         }
         fclose(f);
     }
+
+    // The settings that apply only at the start: the lights' data and hooks, the traffic pool, the models' distances
+    struct { bool lights; int distantTraffic, distantCars; float detailDistance; } atStart;
 
     // ---- SALodLights.dat ----
     struct DatLight
@@ -493,7 +496,7 @@ namespace
     void LoadIpls(V3 pos, bool force) { firstIplRequest = true; LoadIpls_orig(pos, force); firstIplRequest = false; }
 
     // View and draw distance: added to the timecycle's values after the game works them out, taken off again before
-    struct { float far, fog, lod; bool set; } applied;
+    struct { float far, fog, lod, drawDistance; bool set; } applied;
     float currentView;
     void (*TimeCycleUpdate_orig)();
     void TimeCycleUpdate()
@@ -502,7 +505,7 @@ namespace
         {
             if (Colour(0x50) == applied.far) Colour(0x50) -= currentView;
             if (Colour(0x54) == applied.fog) Colour(0x54) -= currentView;
-            if (Colour(0xa8) == applied.lod) Colour(0xa8) /= drawDistance;
+            if (Colour(0xa8) == applied.lod) Colour(0xa8) /= applied.drawDistance;
             applied.set = false;
         }
         TimeCycleUpdate_orig();
@@ -516,7 +519,7 @@ namespace
         Colour(0x50) += currentView;
         Colour(0x54) += currentView;
         Colour(0xa8) *= drawDistance;
-        applied = { Colour(0x50), Colour(0x54), Colour(0xa8), true };
+        applied = { Colour(0x50), Colour(0x54), Colour(0xa8), drawDistance, true };
     }
 
     // ---- distant light rendering (CLODLights::RegisterLODLights and RenderBuffered on PC, as one pass) ----
@@ -1022,7 +1025,8 @@ static void Project2DFXInit()
         if (!p) { NOTE("a game symbol is missing; doing nothing"); return; }
 
     if (const char* dir = getenv("ML_PLUGIN_DIR")) pluginDir = dir;
-    LoadConfig();
+    LoadConfig(PluginFile("SALodLights.ini"));
+    atStart = { lights, distantTraffic, distantCars, detailDistance };
     if (lights) ReadDat();
     NOTE("lights %d (size %.2f, pools %d, searchlights %d), view +%.0f m, draw x%.2f, detail x%.2f, shadows x%.2f", lights,
         lightSize, pools, searchlights, viewDistance, drawDistance, detailDistance, shadowDistance);
@@ -1041,10 +1045,9 @@ static void Project2DFXInit()
         Hook("_ZN13CMovingThings6RenderEv", MovingThingsRender, &MovingThingsRender_orig);
         Hook("_ZN13CMovingThings6UpdateEv", MovingThingsUpdate, &MovingThingsUpdate_orig);
     }
-    if (shadowDistance != 1.0f)
-        Hook("_ZN8CShadows17StoreStaticShadowEyhP9RwTextureP7CVectorffffshhhfffbf", StoreStaticShadowScaled, &StoreStaticShadow_orig);
-    if (viewDistance > 0.0f)
-        Hook("_ZN8CCoronas12DoSunAndMoonEv", DoSunAndMoon, &DoSunAndMoon_orig);
+    // Neutral at ShadowDistance 1 and ViewDistance 0, so on whatever the settings: they can change while the game runs
+    Hook("_ZN8CShadows17StoreStaticShadowEyhP9RwTextureP7CVectorffffshhhfffbf", StoreStaticShadowScaled, &StoreStaticShadow_orig);
+    Hook("_ZN8CCoronas12DoSunAndMoonEv", DoSunAndMoon, &DoSunAndMoon_orig);
     if (detailDistance != 1.0f)
     {
         Hook("_ZN11CFileLoader10LoadObjectEPKc", LoadObject, &LoadObject_orig);
@@ -1057,7 +1060,22 @@ static void Project2DFXInit()
             Hook("_ZN9CIplStore8LoadIplsE7CVectorb", LoadIpls, &LoadIpls_orig);
         }
     }
-    if (viewDistance > 0.0f || drawDistance != 1.0f)
-        Hook("_ZN10CTimeCycle6UpdateEv", TimeCycleUpdate, &TimeCycleUpdate_orig);
+    Hook("_ZN10CTimeCycle6UpdateEv", TimeCycleUpdate, &TimeCycleUpdate_orig);
 }
 static struct Startup { Startup() { Project2DFXInit(); } } startup;
+
+// Live settings (Mod Loader's ml_android.h): called on the game's main thread when an .ini here is written.
+// DistantLights (turned on), DistantTraffic, DistantCars and DetailDistance keep their value until the next start.
+extern "C" __attribute__((visibility("default"))) int ML_ConfigChanged(const char* ini)
+{
+    const char* name = strrchr(ini, '/');
+    if (strcasecmp(name ? name + 1 : ini, "SALodLights.ini") || !g_game) return 0;
+    LoadConfig(ini);
+    const bool restart = (lights && !atStart.lights) || distantTraffic != atStart.distantTraffic ||
+                         distantCars != atStart.distantCars || detailDistance != atStart.detailDistance;
+    lights = lights && atStart.lights;
+    distantTraffic = atStart.distantTraffic; distantCars = atStart.distantCars; detailDistance = atStart.detailDistance;
+    LOG("settings changed: lights %d (size %.2f, pools %d, searchlights %d), view +%.0f m, draw x%.2f, shadows x%.2f%s", lights,
+        lightSize, pools, searchlights, viewDistance, drawDistance, shadowDistance, restart ? "; the rest at the next start" : "");
+    return restart;
+}

@@ -11,7 +11,7 @@ The San Andreas part of [Project2DFX](https://github.com/ThirteenAG/III.VC.SA.IV
 
 ## Settings
 
-`SALodLights.ini` is written next to the plugin on the first run.
+`SALodLights.ini` is written next to the plugin on the first run. Changes apply while the game runs (Mod Loader's live settings), except turning DistantLights on, DistantTraffic, DistantCars and DetailDistance, which apply at the next start.
 
 | Key | Default | Effect |
 |---|---|---|
